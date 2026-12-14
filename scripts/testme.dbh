@@ -1,0 +1,10 @@
+
+
+
+# This is a script for testing out the dbhandler.py program.
+# This does nothing more than just initializes the program.
+# and allows it to run.
+
+load backends/CLIUI
+
+run
