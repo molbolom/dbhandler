@@ -1,0 +1,6 @@
+
+
+* done: Add scripting capabilities
+* done: Standardize how the external libraries are loded.
+        with a top level init() function.
+* todo: Add csv_dbhandler backend.
