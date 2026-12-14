@@ -37,6 +37,9 @@ class CommandTrie:
     HAS_NO_ARG  = 0
     HAS_ARG     = 1
     HAS_OPT_ARG = 2
+
+    symbols = {}
+
     def __init__(cls):
         cls.root      = Node()
         cls.default   = None
@@ -67,7 +70,20 @@ class CommandTrie:
         node = cls.root
         best = None 
         used = 0
+        
+        oldkeylist = keylist
+        keylist = []
 
+        for a in oldkeylist:
+            tlist = cls.has_symbol(a) 
+            if tlist == []:
+                keylist.append(a)
+            else:
+                for item in tlist:
+                    keylist.append(item)
+
+                
+                
         for i,tok in enumerate(keylist):
             node = node.children.get(tok)
             if node is None:
@@ -94,6 +110,18 @@ class CommandTrie:
         else:
             best.function(args)
 
+    def add_symbol(cls, vname, vsym):
+        if vname[0] != "$" or vname == "$" or vname in cls.symbols:
+            return
+        if not vsym is list:
+            return
+        cls.symbols[vname] = vsym
+
+    def has_symbol(cls, vname):
+        if vname in cls.symbols:
+            return(cls.symbols[vname])
+        else:
+            return([])
 
 
 class dbhandler:
@@ -101,6 +129,10 @@ class dbhandler:
     paths = [Path("."), Path("~/.config/dbhandler"), Path("/usr/share/dbhandler")]
 
     loads = {}
+    connections = {}
+
+    helpers = {}
+    config_helpers = {}
 
     @classmethod
     def __init__(cls):
@@ -112,6 +144,7 @@ class dbhandler:
         cls.delm.add("[", "]")
         cls.delm.add("\"", "\"")
         cls.delm.add("'", "'")
+        cls.delm.add("=", ";")
         cls.delm.add("#", "", DISCARD_STRING)
 
         cls.commands.new(["load"], cls.load_extern, cls.commands.HAS_OPT_ARG)
@@ -119,6 +152,20 @@ class dbhandler:
         cls.commands.new(["help"], cls.helpme, cls.commands.HAS_OPT_ARG)
         cls.commands.new(["print", "config"], cls.print_config)
         cls.commands.new(["connect"], cls.set_connect, cls.commands.HAS_ARG)
+        cls.commands.new(["set"], cls.add_variable, cls.commands.HAS_ARG)
+        cls.commands.new(["print", "config"], cls.print_config, cls.commands.HAS_OPT_ARG)
+
+    @classmethod
+    def print_config(cls, argv):
+        print("Loaded modules")
+        for l in cls.loads:
+            print(f"   :   {l}")
+            if argv != []:
+                arg = argv[0]
+            else:
+                arg = ""
+            if cls.loads[l]["config_helper"]:
+                cls.loads[l]["config_helper"](arg) #.print_config(arg)
 
     @classmethod
     def load_extern(cls, argv):
@@ -158,9 +205,19 @@ class dbhandler:
         module = importlib.util.module_from_spec(spec)
 
         spec.loader.exec_module(module)
-        cls.loads[shortname] = {"module":module, "config":{}}
+        cls.loads[shortname] = {"module":module, "helper":None, "config_helper":None}
 
         module.init(cls)
+
+    @classmethod
+    def add_variable(cls, argv):
+        print("A : ", argv)
+        if len(argv) != 2 or argv[1][0] != "=" or argv[1][-1] != ";":
+            return
+
+        keys = cls.delm.split(argv[1][1:-1])
+
+        print(argv, ":", keys)
 
         
     @classmethod
@@ -195,10 +252,6 @@ class dbhandler:
 
         pydoc.pager(file.read_text())
 
-
-    @classmethod
-    def print_config(cls):
-        print("print config: Nothing at the moment.")
 
     @classmethod
     def read_file(cls, filename):

@@ -15,8 +15,6 @@ class CLIUI:
     @classmethod
     def init(cls):
 
-    #    dbhandler.commands.new(["run"], cls.run, HAS_NO_ARG)
-
         if not cls.historyrc.exists():
             try:
                 readline.write_history_file(cls.historyrc)
@@ -32,13 +30,24 @@ class CLIUI:
         atexit.register(cls.write_history)
 
     @classmethod
+    def set_prompt(cls, argv):
+        if len(argv) != 1:
+            return
+        elif argv[0][0] != "=":
+            return
+
+        np = argv[0].split("\"")
+        if len(np) != 3 or np == "":
+            return
+        
+        cls.prompt = np[1]
+
+    @classmethod
     def run(cls):
         while True:
             S = cls.input()
             S = cls.delm.split(S)
             cls.commands.execute(S)
-            # S = dbhandler.delm.split(S)
-            # dbhandler.commands.execute(S)
 
     @classmethod
     def write_history(cls):
@@ -61,9 +70,19 @@ class CLIUI:
             return(False)
         return anykey or yn in ("y", "yes")
 
+def print_config(argv):
+    print(f"       prompt \"{CLIUI.prompt}\"")
+    if argv in ("verbose", "v"):
+        print("       Commands used:")
+        print("           run")
+        print("           set prompt")
+
 def init(dbh):
     
     dbh.commands.new(["run"], CLIUI.run, dbh.commands.HAS_NO_ARG)
+    dbh.commands.new(["set", "prompt"], CLIUI.set_prompt, dbh.commands.HAS_ARG)
+
+    dbh.loads["CLIUI"]["config_helper"] = print_config
 
     CLIUI.commands = dbh.commands
     CLIUI.delm = dbh.delm
